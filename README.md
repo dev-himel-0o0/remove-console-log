@@ -117,69 +117,6 @@ export default function Title() {
 
 **Platform requirement:** VS Code **1.79.0** or newer. Node.js **22+** and npm are recommended for development and required by `@vscode/vsce` 4.x.
 
-## Getting Started
-
-### 1. Clone and install
-
-```bash
-git clone https://github.com/dev-himel-0o0/remove-console-log.git
-cd remove-console-log
-npm install
-```
-
-### 2. Run the extension locally
-
-```bash
-code .
-```
-
-Press <kbd>F5</kbd> (or select **Run Extension** in the Run and Debug view). A new **Extension Development Host** window opens with the extension loaded.
-
-### 3. Try it
-
-In the new window, open a JavaScript/TypeScript file containing `console.log` calls and run **Remove Console Log** from the Command Palette.
-
-### 4. Run the checks
-
-```bash
-npm run lint        # ESLint
-npm run test:unit   # 42 fast tests, no VS Code instance required
-npm test            # lint + VS Code integration tests
-```
-
-`npm test` downloads VS Code and launches a real Electron window. On a headless Linux machine, use:
-
-```bash
-xvfb-run -a npm test
-```
-
-> The unit tests use a small programmatic Mocha runner (`test/runUnitTests.js`) because Mocha 10's CLI has a `yargs` incompatibility on current Node.js versions.
-
-### 5. Package a VSIX
-
-```bash
-npx @vscode/vsce@4.1.1 package --githubBranch main
-code --install-extension remove-console-log-1.6.0.vsix
-```
-
-### 6. Publish
-
-Publishing is automated by GitHub Actions using [Marketplace Trusted Publishing](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing). No Personal Access Token or other long-lived credential is stored. The workflow requests a short-lived OIDC token with `id-token: write`; do not add a `VSCE_PAT` repository secret.
-
-**One-time setup:** in the [Marketplace publisher management page](https://marketplace.visualstudio.com/manage), open the `c0der-himel` publisher, select **Trusted Publishing**, and create a policy with:
-
-| Field | Value |
-| --- | --- |
-| Policy name | `Release workflow` |
-| Repository owner | `dev-himel-0o0` |
-| Repository | `remove-console-log` |
-| Workflow | `publish.yml` |
-| Environment | *(leave blank)* |
-
-**Release:** bump the version in `package.json` and `CHANGELOG.md`, commit, then publish a GitHub Release whose tag matches the version (for example `v1.6.0`). The [`publish.yml`](./.github/workflows/publish.yml) workflow runs lint and unit tests, packages the VSIX, and publishes with `vsce publish --oidc`.
-
-A maintainer can also start the workflow manually from the **Actions** tab. The version in `package.json` must not already exist on the Marketplace.
-
 ## How It Works
 
 1. The active document's text is parsed with `@babel/parser` using plugins appropriate to its language.
@@ -203,17 +140,6 @@ console.log(
   firstBillAmount
 );
 ```
-
-## Challenges Faced
-
-- **Regex could not balance parentheses.** The original `console\.log\([^)]+\);?` stopped at the first `)`, so nested calls and multi-line calls left broken fragments. The fix required real parsing.
-- **Removing a call is not always safe.** A log can be a function argument, an arrow body, a ternary branch, a JSX expression, or a control-statement body. Deleting it blindly changed behavior or produced invalid code.
-- **Control flow was the worst case.** In `if (cond) console.log(x);` followed by `foo();`, deleting the log made `foo()` run only when `cond` was true. Replacing the body with `{}` preserves the original flow.
-- **Strings and comments look like code.** A text scanner cannot reliably distinguish a real call from `"console.log(x)"` or `// console.log(x)`. AST-based detection fixes this.
-- **Not every file is parseable.** Markdown, Vue, Svelte, and files with experimental syntax fail to parse. A conservative fallback avoids corrupting them, at the cost of leaving some calls in place.
-- **Tooling compatibility.** Mocha 10's CLI breaks on Node.js 26 through an old `yargs` dependency, so the project uses a programmatic runner. Babel 8 requires Node.js 22.18+, so the extension pins Babel 7 to keep VS Code 1.79 compatibility.
-- **PAT retirement.** Azure DevOps global Personal Access Tokens retire on December 1, 2026. Publishing now runs in GitHub Actions and exchanges a short-lived OIDC token through Marketplace Trusted Publishing, so no long-lived secret is stored.
-- **Extension integration tests are heavyweight.** They need an Electron window and a display, which is why the removal logic was extracted into a pure module with fast unit tests.
 
 ## Why These Technologies?
 
